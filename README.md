@@ -39,6 +39,7 @@ Use trusted, self-contained files. The converters run with your user permissions
 | 3D models | [Assimp](https://github.com/assimp/assimp) |
 | JSON, YAML, TOML, XML and CSV | [Dasel](https://github.com/TomWright/dasel) |
 | Raster images to SVG on Windows | [VTracer](https://github.com/visioncortex/vtracer) |
+| SVG, SVGZ, EMF and WMF to PDF, EPS, DXF and more | [Inkscape](https://inkscape.org/) (optional download) |
 
 See the [conversion rules](src-tauri/src/main.rs) for individual formats. See the [ConvertX coverage comparison](docs/coverage.md) for gaps and optional package ideas.
 

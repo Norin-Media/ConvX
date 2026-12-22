@@ -1,4 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod inkscape;
 mod packages;
 use std::{
     collections::BTreeMap,
@@ -25,6 +26,7 @@ const RULES:&[(&str,&str,&str)]=&[
 ("assimp","3d 3ds 3mf ac ac3d acc amf ase ask assbin b3d blend bvh cob csm dae dxf enff fbx glb gltf hmp ifc ifczip iqm irr irrmesh lwo lws lxo m3d md2 md3 md5anim md5mesh md5camera mdc mdl mesh mesh.xml mot ms3d ndo nff obj off ogex pk3 ply pmx prj q3o q3s raw scn sib smd stl stp ter uc vta x x3d x3db xgl zgl","glb stl ply obj dae fbx x3d 3ds assbin"),
 ("dasel","json yaml yml toml xml csv","json yaml toml xml csv"),
 ("vtracer","png jpg jpeg bmp gif webp tif tiff","svg"),
+("inkscape","svg svgz emf wmf","pdf svg eps emf wmf svgz dxf ps png odg"),
 ("pdf","pdf","txt png jpg ps svg eps"),
 ("office","pdf","docx odt odg"),
 ("image",IMAGES,"png jpg webp avif tiff gif bmp ico pdf jxl jp2 tga ppm pgm pbm pam psd exr hdr dds pcx xbm xpm miff qoi wbmp"),
@@ -35,6 +37,9 @@ const RULES:&[(&str,&str,&str)]=&[
 ];
 fn program(root: &Path, tool: &str) -> PathBuf {
     let name = match tool {
+        "inkscape" if cfg!(windows) => "inkscape/bin/inkscape.com",
+        "inkscape" if cfg!(target_os = "macos") => "Inkscape.app/Contents/MacOS/inkscape",
+        "inkscape" => "squashfs-root/AppRun",
         "vtracer" if cfg!(windows) => "vector/vtracer.exe",
         "assimp" if cfg!(windows) => "model/Release/assimp.exe",
         "dasel" if cfg!(windows) => "dasel.exe",
@@ -59,8 +64,10 @@ fn program(root: &Path, tool: &str) -> PathBuf {
 fn matching(ext: &str, target: &str) -> Vec<&'static str> {
     RULES
         .iter()
-        .filter(|(_, i, o)| {
-            ext != target
+        .filter(|(tool, i, o)| {
+            // Avoid silently rasterizing vector PDFs when only ImageMagick is installed.
+            !(*tool == "image" && matches!(ext, "svg" | "svgz") && target == "pdf")
+                && ext != target
                 && i.split_whitespace().any(|x| x == ext)
                 && o.split_whitespace().any(|x| x == target)
         })
@@ -171,14 +178,9 @@ fn convert_file(root: &Path, path: &Path, target: &str, dest: &Path) -> io::Resu
         .unwrap_or_default()
         .to_string_lossy()
         .to_ascii_lowercase();
-    let &(tool, _, _) = RULES
-        .iter()
-        .find(|(t, i, o)| {
-            ext != target
-                && i.split_whitespace().any(|x| x == ext)
-                && o.split_whitespace().any(|x| x == target)
-                && program(root, if *t == "pdf" { "pdftotext" } else { t }).is_file()
-        })
+    let tool = matching(&ext, target)
+        .into_iter()
+        .find(|t| program(root, if *t == "pdf" { "pdftotext" } else { t }).is_file())
         .ok_or_else(|| io::Error::other("Unsupported format"))?;
     if !path.is_absolute() || !dest.is_absolute() || !path.is_file() || path.metadata()?.len() == 0
     {
@@ -194,6 +196,7 @@ fn convert_file(root: &Path, path: &Path, target: &str, dest: &Path) -> io::Resu
     let mut files = vec![output.clone()];
     cmd.stdin(Stdio::null()).stdout(Stdio::null());
     match tool {
+        "inkscape" => inkscape::export(&mut cmd, dir, &input, target),
         "assimp" => {
             let format = match target {
                 "glb" => "glb2",
@@ -446,6 +449,13 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn vector_pdf_preserves_paths() {
+        for ext in ["svg", "svgz", "wmf", "emf"] {
+            assert_eq!(matching(ext, "pdf"), ["inkscape"]);
+        }
+        assert_eq!(matching("png", "pdf"), ["image"]);
+    }
     #[test]
     #[ignore = "requires staged engines"]
     fn smoke() {

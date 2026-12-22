@@ -31,6 +31,7 @@ Se RULES i [Rust-koden](src-tauri/src/main.rs) för kombinationerna. Listan är 
 | Assimp | 3D-modeller |
 | Dasel | JSON, YAML, XML, TOML och CSV |
 | VTracer | Rasterbild till SVG i Windows |
+| Inkscape (valfritt tillägg) | SVG, SVGZ, EMF och WMF till bland annat PDF, EPS och DXF |
 
 Detta är en delmängd av [ConvertX](https://github.com/C4illin/ConvertX). Bland annat saknas full täckning av e-böcker, DjVu, MSG, VCF, TeX, vissa vektorformat och hela FFmpeg- och ImageMagick-utbudet. macOS-flödet har inte verifierats. Arkiven är för intern testning. Kontrollera licenser, källkodspaket, signering och uppdateringar innan distribution.
 

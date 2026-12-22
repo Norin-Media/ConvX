@@ -41,6 +41,10 @@ https://github.com/assimp/assimp
 Dasel · MIT
 https://github.com/TomWright/dasel
 
+Inkscape · GPL v3 or later · optional
+https://inkscape.org/
+https://gitlab.com/inkscape/inkscape
+
 VTracer · MIT · Windows only
 https://github.com/visioncortex/vtracer
 

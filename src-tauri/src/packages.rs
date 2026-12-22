@@ -51,7 +51,14 @@ pub struct Status {
 const BUILTIN: &str = include_str!("../catalog/windows-x64.json");
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 const BUILTIN: &str = include_str!("../catalog/linux-x64.json");
-#[cfg(not(all(any(windows, target_os = "linux"), target_arch = "x86_64")))]
+#[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+const BUILTIN: &str = include_str!("../catalog/macos-arm64.json");
+#[cfg(all(target_os = "macos", target_arch = "x86_64"))]
+const BUILTIN: &str = include_str!("../catalog/macos-x64.json");
+#[cfg(not(any(
+    target_os = "macos",
+    all(any(windows, target_os = "linux"), target_arch = "x86_64")
+)))]
 const BUILTIN: &str = "";
 fn platform() -> String {
     format!(
@@ -89,9 +96,14 @@ fn verify(raw: &str) -> Result<Catalog> {
             || !ids.insert(&p.id)
             || p.sha.len() != 64
             || !p.sha.bytes().all(|b| b.is_ascii_hexdigit())
-            || !p.url.starts_with("https://github.com/")
+            || !(if p.id == "inkscape" {
+                p.kind == "inkscape"
+                    && p.url
+                        .starts_with("https://media.inkscape.org/dl/resources/file/")
+            } else {
+                p.url.starts_with("https://github.com/") && matches!(p.kind.as_str(), "tar" | "zip")
+            })
             || p.size == 0
-            || !matches!(p.kind.as_str(), "tar" | "zip")
         {
             return Err("Invalid package".into());
         }
@@ -227,7 +239,7 @@ fn atomic(dir: &Path, name: &str, bytes: &[u8]) -> Result<()> {
 fn refresh(dir: &Path) -> Result<()> {
     let old = catalog(dir)?;
     let url = format!(
-        "https://raw.githubusercontent.com/Norin-Media/ConvX-Engines/main/catalog/{}.json",
+        "https://raw.githubusercontent.com/Norin-Media/ConvX-Engines/main/catalog/v2/{}.json",
         platform()
     );
     let mut raw = String::new();
@@ -317,6 +329,13 @@ fn download(p: &Package, path: &Path, progress: &dyn Fn(u64)) -> Result<()> {
     Ok(())
 }
 fn unpack(p: &Package, path: &Path, tmp: &Path) -> Result<()> {
+    if p.id == "inkscape" {
+        crate::inkscape::unpack(path, tmp)?;
+        if !present(tmp, &p.id) {
+            return Err("Missing Inkscape CLI".into());
+        }
+        return Ok(());
+    }
     let file = File::open(path)?;
     if p.kind == "zip" {
         let mut zip = zip::ZipArchive::new(file)?;
@@ -364,19 +383,35 @@ fn install(dir: &Path, p: &Package, progress: &dyn Fn(u64)) -> Result<()> {
     unpack(p, &part, staging.path())?;
     cancelled()?;
     if dest.exists() {
-        fs::remove_dir_all(&dest)?
+        remove_tree(&dest)?
     }
     fs::rename(staging.path(), &dest)?;
     atomic(dir, &format!("{}.json", p.id), &serde_json::to_vec(p)?)?;
     if let Some((obsolete, _)) = old {
-        let _ = fs::remove_dir_all(obsolete);
+        let _ = remove_tree(&obsolete);
     }
     let _ = fs::remove_file(part);
     Ok(())
 }
+fn remove_tree(path: &Path) -> std::io::Result<()> {
+    // Windows can briefly keep DLLs locked after a converter exits.
+    #[cfg(windows)]
+    for _ in 0..20 {
+        match fs::remove_dir_all(path) {
+            Err(e)
+                if e.kind() == std::io::ErrorKind::PermissionDenied
+                    || e.raw_os_error() == Some(32) =>
+            {
+                std::thread::sleep(std::time::Duration::from_millis(250))
+            }
+            other => return other,
+        }
+    }
+    fs::remove_dir_all(path)
+}
 fn remove(dir: &Path, id: &str) -> Result<()> {
     let (path, _) = active(dir, id).ok_or("Package not installed")?;
-    fs::remove_dir_all(path)?;
+    remove_tree(&path)?;
     fs::remove_file(dir.join(format!("{id}.json")))?;
     Ok(())
 }
@@ -522,17 +557,43 @@ mod tests {
         let dir = tmp.path();
         let base = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
         for p in verify(BUILTIN).unwrap().packages {
-            let source = if p.kind == "zip" {
+            let source = if p.id == "inkscape" {
+                base.join("release").join(format!(
+                    "inkscape-{}",
+                    match platform().as_str() {
+                        "windows-x64" => "win",
+                        "linux-x64" => "linux",
+                        "macos-arm64" => "mac",
+                        _ => "intel",
+                    }
+                ))
+            } else if p.kind == "zip" {
                 base.join("portable").join(format!("{}.zip", p.id))
             } else {
                 base.join("release")
                     .join(p.url.split('/').next_back().unwrap())
             };
             let part = dir.join(format!("{}.part", p.sha));
-            fs::copy(source, &part).unwrap();
+            if !cfg!(target_os = "macos") || source.exists() {
+                fs::copy(source, &part).unwrap();
+            }
             println!("Installing {}", p.id);
             install(dir, &p, &|_| {}).unwrap();
             let path = active(dir, &p.id).unwrap().0;
+            if p.id == "inkscape" {
+                let source = base.join("src-tauri/app-icon.svg");
+                for ext in [
+                    "pdf", "eps", "emf", "wmf", "svgz", "dxf", "ps", "png", "odg",
+                ] {
+                    println!("Inkscape SVG -> {ext}");
+                    let output = super::super::convert_file(&path, &source, ext, dir).unwrap();
+                    if matches!(ext, "emf" | "wmf" | "svgz") {
+                        let restored =
+                            super::super::convert_file(&path, &output[0], "svg", dir).unwrap();
+                        assert!(fs::read_to_string(&restored[0]).unwrap().contains("<svg"));
+                    }
+                }
+            }
             let (ext, to, text) = match p.id.as_str() {
                 "office" => ("txt", "docx", "Testing"),
                 "pandoc" => ("md", "docx", "# Hello"),

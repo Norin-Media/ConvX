@@ -26,6 +26,7 @@ for f in "$e"/*; do if [[ -f "$f" ]]; then codesign --force -s - "$f"; fi; done
 mkdir -p portable/engines && touch portable/engines/license.txt
 npm run build
 cargo test --release --manifest-path src-tauri/Cargo.toml -- tests::smoke --ignored --nocapture
+cargo test --release --manifest-path src-tauri/Cargo.toml -- install_local --ignored --nocapture
 for formula in ffmpeg imagemagick poppler assimp dasel pandoc; do
   for f in "$(brew --prefix "$formula")"/{LICENSE*,COPYING*,NOTICE*}; do
     if [[ -f "$f" ]]; then printf '\n===== %s =====\n' "$formula"; cat "$f"; fi
