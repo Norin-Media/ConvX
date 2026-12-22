@@ -21,6 +21,8 @@ const texts = new Map()
 const inventory = []
 function collect(name, license, url, dir) {
   const fallback = [
+    [/^dlopen2/, 'licenses/dlopen2.txt'],
+    [/^libappindicator-sys /, join(dirname(dir),'libappindicator-0.9.0','LICENSE-MIT')],
     [/^webview2-com/, 'licenses/webview2-rs.txt'],
     [/^alloc-stdlib /, 'licenses/rust-alloc-no-stdlib.txt'],
     [/^selectors /, 'licenses/MPL-2.0.txt'],
