@@ -21,9 +21,9 @@ ConvX keeps your originals and numbers duplicate output names. The interface is 
 
 ## Project status
 
-[Windows x64 test releases](https://github.com/Norin-Media/ConvX/releases) include a small installer. Select file types on first launch or install the required packages when converting. Open the gear to manage downloads. See [package management](docs/packages.md) and [engine sources](https://github.com/Norin-Media/ConvX-Engines).
+[Windows and Linux x64 test releases](https://github.com/Norin-Media/ConvX/releases) start with a small download. On Linux extract into a fresh directory, keep the engines folder beside the executable and run `./ConvX`. On Windows run the installer. Select file types on first launch or install the required packages when converting. Open the gear to manage downloads. See [package management](docs/packages.md) and [engine sources](https://github.com/Norin-Media/ConvX-Engines).
 
-Windows and Linux have passed local conversion tests. Linux uses the offline build. macOS is experimental. [Local API and MCP](docs/automation.md) are under consideration.
+Windows and Linux have passed local conversion tests. Both offer the same nine optional packages. Codec support depends on the individual builds. macOS is experimental. [Local API and MCP](docs/automation.md) are under consideration.
 
 Use trusted, self-contained files. The converters run with your user permissions. Linked textures, fonts or other external resources may be unavailable. PDF text extraction requires an existing text layer. Format availability depends on the included tools and codecs.
 
@@ -38,7 +38,7 @@ Use trusted, self-contained files. The converters run with your user permissions
 | Video, audio and subtitles | [FFmpeg](https://ffmpeg.org/) |
 | 3D models | [Assimp](https://github.com/assimp/assimp) |
 | JSON, YAML, TOML, XML and CSV | [Dasel](https://github.com/TomWright/dasel) |
-| Raster images to SVG on Windows | [VTracer](https://github.com/visioncortex/vtracer) |
+| Raster images to SVG | [VTracer](https://github.com/visioncortex/vtracer) |
 | SVG, SVGZ, EMF and WMF to PDF, EPS, DXF and more | [Inkscape](https://inkscape.org/) (optional download) |
 
 See the [conversion rules](src-tauri/src/main.rs) for individual formats. See the [ConvertX coverage comparison](docs/coverage.md) for gaps and optional package ideas.

@@ -4,11 +4,11 @@ ConvX är ett lokalt konverteringsverktyg från Norin Media byggt med Vue 3, Rus
 
 ## Testversioner
 
-Windows x64 har ett [litet installationsprogram](https://github.com/Norin-Media/ConvX/releases). Välj filtyper vid första start eller hämta paketen när de behövs. Kugghjulet öppnar pakethanteraren. Hämtningar kan återupptas. Installerade verktyg fungerar offline.
+Windows och Linux x64 har [små startpaket](https://github.com/Norin-Media/ConvX/releases). Välj filtyper vid första start eller hämta paketen när de behövs. Kugghjulet öppnar pakethanteraren. Hämtningar kan återupptas. Installerade verktyg fungerar offline.
 
-### Offlinepaket
+### Starta programmet
 
-Packa upp hela arkivet till en egen mapp. Behåll mappen `engines` bredvid programmet. Windows x64 använder WebView2. Linux x64 använder GTK 3, WebKitGTK 4.1 och glibc 2.35 eller senare. Starta `ConvX.exe` eller `./ConvX`.
+Kör installationsprogrammet i Windows. I Linux packar du upp hela arkivet till en ny, tom mapp. Behåll mappen `engines` bredvid programmet. Windows x64 använder WebView2. Linux x64 använder GTK 3, WebKitGTK 4.1 och glibc 2.35 eller senare. Starta med `./ConvX` i Linux.
 
 1. Släpp filer i fönstret eller klicka för att välja dem.
 2. Välj ett målformat för varje filändelse. Välj exempelvis ODT för DOCX och PNG för PDF. Varje PDF-sida blir då en bild. TXT extraherar befintlig text utan OCR.
@@ -30,7 +30,7 @@ Se RULES i [Rust-koden](src-tauri/src/main.rs) för kombinationerna. Listan är 
 | FFmpeg | Video, ljud och undertexter |
 | Assimp | 3D-modeller |
 | Dasel | JSON, YAML, XML, TOML och CSV |
-| VTracer | Rasterbild till SVG i Windows |
+| VTracer | Rasterbild till SVG |
 | Inkscape (valfritt tillägg) | SVG, SVGZ, EMF och WMF till bland annat PDF, EPS och DXF |
 
 Detta är en delmängd av [ConvertX](https://github.com/C4illin/ConvertX). Bland annat saknas full täckning av e-böcker, DjVu, MSG, VCF, TeX, vissa vektorformat och hela FFmpeg- och ImageMagick-utbudet. macOS-flödet har inte verifierats. Arkiven är för intern testning. Kontrollera licenser, källkodspaket, signering och uppdateringar innan distribution.

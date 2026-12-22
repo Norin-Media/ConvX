@@ -9,7 +9,8 @@ const add = (name, body) => parts.push('===== ' + name + ' =====\n\n' + body)
 const windows = process.platform === 'win32'
 if (windows) parts.push('FFmpeg dependency notices are available separately in the About panel\nand in notices/THIRD_PARTY_NOTICES.txt beside this file.')
 const tools = ['ConvertX','Inkscape','assimp','dasel','pandoc','poppler','ImageMagick','MPL-2.0','GPL-3.0']
-if (windows) tools.push('vtracer','poppler-windows')
+tools.push('vtracer')
+if (windows) tools.push('poppler-windows')
 for (const file of ['LICENSE','LICENSE-MIT','LICENSE-APACHE']) add('ConvX · '+file,read(file))
 for (const tool of tools) add(tool,read('licenses/'+tool+'.txt'))
 

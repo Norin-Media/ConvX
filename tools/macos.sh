@@ -26,22 +26,24 @@ for f in "$e"/*; do if [[ -f "$f" ]]; then codesign --force -s - "$f"; fi; done
 mkdir -p portable/engines && touch portable/engines/license.txt
 npm run build
 cargo test --release --manifest-path src-tauri/Cargo.toml -- tests::smoke --ignored --nocapture
-cargo test --release --manifest-path src-tauri/Cargo.toml -- install_local --ignored --nocapture
+if [[ "${1:-}" != packages ]]; then
+  cargo test --release --manifest-path src-tauri/Cargo.toml -- install_local --ignored --nocapture
+fi
 for formula in ffmpeg imagemagick poppler assimp dasel pandoc; do
   for f in "$(brew --prefix "$formula")"/{LICENSE*,COPYING*,NOTICE*}; do
     if [[ -f "$f" ]]; then printf '\n===== %s =====\n' "$formula"; cat "$f"; fi
   done
 done > "$e/brew-notices.txt"
 node tools/licenses.mjs
+if [[ "${1:-}" == packages ]]; then
+  python3 tools/split-macos.py
+  exit
+fi
+# Only build a distributable DMG after the signed catalog covers every tool.
+node tools/check-catalog.mjs "macos-$(uname -m | sed s/x86_64/x64/)"
 npm run tauri build -- --ci --bundles app
 bundle=src-tauri/target/release/bundle
 app=$bundle/macos/ConvX.app
-ditto "$e" "$app/Contents/Resources/engines"
 codesign --force -s - "$app"
-tools="$app/Contents/Resources/engines"
-"$tools/pdftocairo" -v
-"$tools/ffmpeg" -version
-"$tools/magick" -version
-"$tools/LibreOffice.app/Contents/MacOS/soffice" --headless --version
 mkdir -p "$bundle/dmg"
 hdiutil create -volname ConvX -srcfolder "$app" -ov -format UDZO "$bundle/dmg/ConvX-$(uname -m).dmg"

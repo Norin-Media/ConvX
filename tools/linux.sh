@@ -15,3 +15,6 @@ bash /input/tools/stage-linux.sh || exit 1
 bash /input/tools/linux-notices.sh
 wait "$build"
 bash /input/tools/package-linux.sh
+if [[ "${CONVX_PACK_ENGINES:-0}" == 1 ]]; then
+  python3 /input/tools/split-linux.py /out
+fi

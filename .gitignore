@@ -6,9 +6,12 @@ src-tauri/gen/
 *.zip
 *.log
 dist-linux/
+dist-macos-*/
+mac-packages/
 src-tauri/icons/android/
 src-tauri/icons/ios/
 profile-work/
 engines-work/
 release/
 *.pem
+__pycache__/

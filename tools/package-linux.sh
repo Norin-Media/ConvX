@@ -5,6 +5,7 @@ e=$PWD/portable/engines
 cp -r /input/src-tauri/{src,catalog,Cargo.*} src-tauri/
 cp -r /input/src /input/package*.json /input/index.html .
 cp /input/src-tauri/tauri.conf.json src-tauri/
+node /input/tools/check-catalog.mjs linux-x64
 npm run build
 sed -i 's|file:///usr/lib/libreoffice|${ORIGIN}/..|g; s|file:///etc/libreoffice/registry|${ORIGIN}/../share/registry|g' "$e/office/program/fundamentalrc"
 if [[ ! -e "$e/lib/libsoftokn3.so" ]]; then
@@ -37,4 +38,5 @@ cp -r /input/licenses /input/LICENSE* .
 node /input/tools/licenses.mjs
 npm run tauri build -- --no-bundle --ci
 cp src-tauri/target/release/convx portable/ConvX
-tar -czf /out/ConvX-linux-x64.tar.gz -C portable ConvX engines
+version=$(node -p "require('./package.json').version")
+tar -czf "/out/ConvX_${version}_linux-x64.tar.gz" -C portable ConvX engines/license.txt

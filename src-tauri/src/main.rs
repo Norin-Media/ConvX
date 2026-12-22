@@ -190,6 +190,15 @@ fn convert_file(root: &Path, path: &Path, target: &str, dest: &Path) -> io::Resu
     let dir = tmp.path();
     let input = dir.join(format!("source.{ext}"));
     fs::copy(path, &input)?;
+    // Office versions differ in whether they reinterpret a broken DOCX as text.
+    if ext == "docx" {
+        let mut archive = zip::ZipArchive::new(fs::File::open(&input)?)?;
+        if archive.by_name("[Content_Types].xml").is_err()
+            || archive.by_name("_rels/.rels").is_err()
+        {
+            return Err(io::Error::other("Invalid DOCX package"));
+        }
+    }
     let suffix = if target == "plain" { "txt" } else { target };
     let output = dir.join(format!("result.{suffix}"));
     let mut cmd = Command::new(program(root, tool));
@@ -460,6 +469,9 @@ mod tests {
     #[ignore = "requires staged engines"]
     fn smoke() {
         let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../portable/engines");
+        smoke_with(|_| root.clone());
+    }
+    pub(super) fn smoke_with(engine: impl Fn(&str) -> PathBuf) {
         let temp = tempfile::tempdir().unwrap();
         let dir = temp.path();
         let file = |name: &str, data: &str| {
@@ -469,6 +481,8 @@ mod tests {
         };
         let cv = |p: &Path, t: &str| {
             println!("{p:?} -> {t}");
+            let ext = p.extension().unwrap().to_str().unwrap();
+            let root = engine(matching(ext, t)[0]);
             convert_file(&root, p, t, dir).unwrap()[0].clone()
         };
         cv(&file("test.json", "{\"name\":\"ConvX\"}"), "yaml");
@@ -476,7 +490,7 @@ mod tests {
             &file("model.obj", "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n"),
             "glb",
         );
-        if program(&root, "vtracer").exists() {
+        if program(&engine("vtracer"), "vtracer").exists() {
             cv(
                 &PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("icons/32x32.png"),
                 "svg",
@@ -487,7 +501,7 @@ mod tests {
             file("empty.docx", ""),
             file("corrupt.docx", "PK\0\0\0garbage"),
         ] {
-            assert!(convert_file(&root, &bad, "odt", dir).is_err());
+            assert!(convert_file(&engine("office"), &bad, "odt", dir).is_err());
         }
         let doc = cv(&txt, "docx");
         let odt = cv(&doc, "odt");
@@ -512,7 +526,7 @@ mod tests {
         cv(&pdf, "odg");
         cv(&cv(&file("book.csv", "a,b\n1,2"), "xlsx"), "ods");
         cv(&file("test.md", "# Hello"), "docx");
-        let mut cmd = Command::new(program(&root, "ffmpeg"));
+        let mut cmd = Command::new(program(&engine("ffmpeg"), "ffmpeg"));
         cmd.args(["-f", "lavfi", "-i", "sine=duration=1", "audio.wav"]);
         run(cmd, dir).unwrap();
         cv(&dir.join("audio.wav"), "mp3");

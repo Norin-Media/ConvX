@@ -45,7 +45,7 @@ Inkscape · GPL v3 or later · optional
 https://inkscape.org/
 https://gitlab.com/inkscape/inkscape
 
-VTracer · MIT · Windows only
+VTracer · MIT
 https://github.com/visioncortex/vtracer
 
 DESKTOP APPLICATION

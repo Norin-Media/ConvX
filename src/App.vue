@@ -120,7 +120,7 @@ onMounted(async()=>{
         <span aria-hidden="true">⌄</span>
         <select v-model="language" :aria-label="t.language"><option v-for="(name, code) in names" :key="code" :lang="code" :value="code">{{ name }}</option></select>
       </label>
-      <InfoPanel :key="generation" product="ConvX" version="0.3.1" :label="t.about" :description="t.description" :language="language" />
+      <InfoPanel :key="generation" product="ConvX" version="0.3.2" :label="t.about" :description="t.description" :language="language" />
     </div>
   </footer>
 </template>

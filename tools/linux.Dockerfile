@@ -6,7 +6,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 ENV NODE_VERSION=v22.22.3
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      build-essential curl wget file pkg-config ca-certificates git \
+      python3 build-essential curl wget file pkg-config ca-certificates git \
       libssl-dev \
       libgtk-3-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev \
       libsoup-3.0-dev libjavascriptcoregtk-4.1-dev librsvg2-dev \

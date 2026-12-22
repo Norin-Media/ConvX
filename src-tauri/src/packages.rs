@@ -336,6 +336,18 @@ fn unpack(p: &Package, path: &Path, tmp: &Path) -> Result<()> {
         }
         return Ok(());
     }
+    // The verified LibreOffice.app contains framework symlinks. Preserve
+    // the signed app layout with the macOS system archive utility.
+    #[cfg(target_os = "macos")]
+    if p.id == "office" && p.kind == "tar" {
+        let mut cmd = std::process::Command::new("/usr/bin/tar");
+        cmd.arg("-xzf").arg(path);
+        super::run(cmd, tmp)?;
+        if !present(tmp, &p.id) {
+            return Err("Missing LibreOffice executable".into());
+        }
+        return Ok(());
+    }
     let file = File::open(path)?;
     if p.kind == "zip" {
         let mut zip = zip::ZipArchive::new(file)?;
@@ -556,6 +568,10 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let dir = tmp.path();
         let base = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..");
+        let initial = status(dir, &dir.join("empty")).unwrap();
+        assert!(initial
+            .iter()
+            .all(|p| p.installed.is_none() && !p.bundled && p.size > 0));
         for p in verify(BUILTIN).unwrap().packages {
             let source = if p.id == "inkscape" {
                 base.join("release").join(format!(
@@ -567,6 +583,8 @@ mod tests {
                         _ => "intel",
                     }
                 ))
+            } else if p.id == "vtracer" && !cfg!(windows) {
+                base.join("release/vtracer.tar.gz")
             } else if p.kind == "zip" {
                 base.join("portable").join(format!("{}.zip", p.id))
             } else {
@@ -606,13 +624,22 @@ mod tests {
                 fs::write(&file, text).unwrap();
                 super::super::convert_file(&path, &file, to, dir).unwrap();
             }
+        }
+        let packages = verify(BUILTIN).unwrap().packages;
+        if packages.len() > 1 {
+            let offline = dir.join("empty");
+            assert_eq!(packages.len(), 9);
+            assert_eq!(initial.len(), 9);
+            super::super::tests::smoke_with(|id| find(dir, &offline, id).unwrap());
+        }
+        for p in packages {
             remove(dir, &p.id).unwrap();
             assert!(active(dir, &p.id).is_none());
         }
     }
 }
 
-#[cfg(all(test, windows))]
+#[cfg(all(test, any(windows, all(target_os = "linux", target_arch = "x86_64"))))]
 mod online_tests {
     use super::*;
     #[test]
