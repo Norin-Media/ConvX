@@ -6,19 +6,20 @@ import { listen } from '@tauri-apps/api/event'
 const props=defineProps<{language:'sv'|'en'|'de',busy:boolean}>()
 const emit=defineEmits<{changed:[]}>()
 const texts={
- sv:{title:'Konverteringspaket',intro:'Vilka filer vill du kunna konvertera?',need:'Paket som behövs för ditt val',hint:'Hämta en gång och konvertera sedan offline. Du kan lägga till fler format senare.',download:'Hämta',later:'Senare',close:'Stäng',cancel:'Avbryt',all:'Välj alla',none:'Avmarkera',remove:'Ta bort',confirm:'Ta bort paketet?',update:'Sök uppdateringar',ok:'Inga uppdateringar hittades.',included:'Ingår',installing:'Installerar',local:'Fortsätt utan hämtning',license:'Licenser',resume:'Återuppta',types:['Office-dokument','PDF-dokument','Bilder','Video och ljud','Dokument och e-böcker','Datafiler','3D-modeller','Vektorgrafik']},
- en:{title:'Conversion packages',intro:'Which files would you like to convert?',need:'Packages needed for this conversion',hint:'Download once and convert offline. You can add more formats later.',download:'Download',later:'Later',close:'Close',cancel:'Cancel',all:'Select all',none:'Deselect all',remove:'Remove',confirm:'Remove package?',update:'Check for updates',ok:'No updates found.',included:'Included',installing:'Installing',local:'Continue without downloading',license:'Licenses',resume:'Resume',types:['Office documents','PDF documents','Images','Video and audio','Documents and e-books','Data files','3D models','Vector graphics']},
- de:{title:'Konvertierungspakete',intro:'Welche Dateien möchten Sie konvertieren?',need:'Benötigte Pakete',hint:'Einmal herunterladen und offline konvertieren. Weitere Formate lassen sich später hinzufügen.',download:'Herunterladen',later:'Später',close:'Schließen',cancel:'Abbrechen',all:'Alle auswählen',none:'Auswahl aufheben',remove:'Entfernen',confirm:'Paket entfernen?',update:'Updates suchen',ok:'Keine Updates gefunden.',included:'Enthalten',installing:'Installation',local:'Ohne Download fortfahren',license:'Lizenzen',resume:'Fortsetzen',types:['Office-Dokumente','PDF-Dokumente','Bilder','Video und Audio','Dokumente und E-Books','Datendateien','3D-Modelle','Vektorgrafiken']}
+ sv:{title:'Konverteringspaket',intro:'Vilka filer vill du kunna konvertera?',need:'Paket som behövs för ditt val',hint:'Hämta en gång och konvertera sedan offline. Du kan lägga till fler format senare.',download:'Hämta',later:'Senare',close:'Stäng',cancel:'Avbryt',all:'Välj alla',none:'Avmarkera',remove:'Ta bort',confirm:'Ta bort paketet?',update:'Sök uppdateringar',ok:'Inga uppdateringar hittades.',included:'Ingår',installing:'Installerar',local:'Fortsätt utan hämtning',license:'Licenser',resume:'Återuppta',discard:'Rensa hämtning',space:'Installerat',saved:'Hämtat',types:['Office-dokument','PDF-dokument','Bilder','Video och ljud','Dokument och e-böcker','Datafiler','3D-modeller','Vektorgrafik']},
+ en:{title:'Conversion packages',intro:'Which files would you like to convert?',need:'Packages needed for this conversion',hint:'Download once and convert offline. You can add more formats later.',download:'Download',later:'Later',close:'Close',cancel:'Cancel',all:'Select all',none:'Deselect all',remove:'Remove',confirm:'Remove package?',update:'Check for updates',ok:'No updates found.',included:'Included',installing:'Installing',local:'Continue without downloading',license:'Licenses',resume:'Resume',discard:'Discard download',space:'Installed',saved:'Downloaded',types:['Office documents','PDF documents','Images','Video and audio','Documents and e-books','Data files','3D models','Vector graphics']},
+ de:{title:'Konvertierungspakete',intro:'Welche Dateien möchten Sie konvertieren?',need:'Benötigte Pakete',hint:'Einmal herunterladen und offline konvertieren. Weitere Formate lassen sich später hinzufügen.',download:'Herunterladen',later:'Später',close:'Schließen',cancel:'Abbrechen',all:'Alle auswählen',none:'Auswahl aufheben',remove:'Entfernen',confirm:'Paket entfernen?',update:'Updates suchen',ok:'Keine Updates gefunden.',included:'Enthalten',installing:'Installation',local:'Ohne Download fortfahren',license:'Lizenzen',resume:'Fortsetzen',discard:'Download löschen',space:'Installiert',saved:'Heruntergeladen',types:['Office-Dokumente','PDF-Dokumente','Bilder','Video und Audio','Dokumente und E-Books','Datendateien','3D-Modelle','Vektorgrafiken']}
 }
 const t=computed(()=>texts[props.language])
 const engines:Record<string,string>={office:'LibreOffice',pdf:'Poppler',image:'ImageMagick',ffmpeg:'FFmpeg',pandoc:'Pandoc',dasel:'Dasel',assimp:'Assimp',vtracer:'VTracer'}
-type Pack={id:string,version:string,size:number,installed:string|null,disk:number,bundled:boolean,update:boolean,partial:number}
+type Pack={id:string,version:string,size:number,installed:string|null,disk:number,bundled:boolean,update:boolean,partial:number,cached:boolean}
 const dialog=ref<HTMLDialogElement>()
 const items=ref<Pack[]>([]), selected=ref<string[]>([]), needed=ref<string[]>([])
 const working=ref(false), first=ref(false), error=ref(''), note=ref(''), active=ref(''), received=ref(0), removing=ref('')
 const visible=computed(()=>items.value.filter(p=>!needed.value.length||needed.value.includes(p.id)))
 const options=computed(()=>visible.value.filter(p=>p.installed===null||p.update))
 const chosen=computed(()=>options.value.filter(p=>selected.value.includes(p.id)))
+const disk=computed(()=>items.value.reduce((n,p)=>n+p.disk,0))
 const total=computed(()=>chosen.value.reduce((n,p)=>n+p.size-p.partial,0))
 const mb=(bytes:number)=>(bytes/1e6).toLocaleString(props.language,{maximumFractionDigits:1})+' MB'
 let resolve:((ready:boolean)=>void)|undefined
@@ -53,7 +54,8 @@ async function action(name:string,id=''){
  active.value=p.id;received.value=p.partial
  await load(name,p.id)
  }
- if(!stopped && (!needed.value.length||!options.value.length))finish(true)
+ if(!stopped && (first.value||needed.value.length && !options.value.length))finish(true)
+ else selected.value=[]
  }else{
  await load(name,id)
  if(name==='refresh'){
@@ -68,7 +70,7 @@ async function action(name:string,id=''){
 }
 onMounted(async()=>{
  try{
- await listen<number>('package-progress',e=>{received.value=e.payload})
+ await listen<number>('package-progress',e=>{received.value=e.payload}).catch(()=>{})
  await load()
  if(!localStorage.packagesSeen && items.value.length && items.value.every(p=>p.installed===null) && !props.busy)show([],true)
  }catch(e){error.value=String(e)}
@@ -80,19 +82,20 @@ onMounted(async()=>{
 </button>
 <dialog ref="dialog" :aria-label="t.title" @cancel.prevent="!working && finish()">
 <h2>{{needed.length?t.need:first?t.intro:t.title}}</h2>
-<p>{{t.hint}}</p>
+<p>{{t.hint}} <strong v-if="disk">{{t.space}} · {{mb(disk)}}</strong></p>
 <div class="list">
 <div v-for="p in visible" :key="p.id" class="pack">
 <label>
 <input v-if="p.installed===null||p.update" type="checkbox" v-model="selected" :value="p.id" :disabled="working||!!needed.length">
 <span v-else class="check">✓</span>
 <span><strong>{{t.types[Object.keys(engines).indexOf(p.id)]}}</strong>
-<small>{{engines[p.id]}} {{p.installed??p.version}} {{p.update?' → '+p.version:''}}</small></span>
+<small>{{engines[p.id]}} {{p.installed??p.version}} {{p.update?' → '+p.version:''}}<template v-if="p.partial && !working"> · {{t.saved}} {{mb(p.partial)}}</template></small></span>
 </label>
 <small v-if="p.bundled">{{t.included}}</small>
 <small v-else-if="active===p.id">{{received===p.size?t.installing:mb(received)+' / '+mb(p.size)}}</small>
 <small v-else-if="p.installed===null||p.update">{{p.partial?t.resume:''}} {{mb(p.size-p.partial)}}</small>
 <small v-else>{{mb(p.disk)}}</small>
+<button v-if="p.cached && !needed.length && !working" :title="t.discard" @click="action('discard',p.id)">{{t.discard}}</button>
 <button v-if="p.installed!==null&&!p.bundled&&!needed.length" :disabled="working" @click="removing===p.id?action('remove',p.id):removing=p.id">{{removing===p.id?t.confirm:t.remove}}</button>
 <progress v-if="active===p.id" :value="received" :max="p.size"/>
 </div>
@@ -102,7 +105,7 @@ onMounted(async()=>{
 <button v-if="active" @click="stopped=true;invoke('cancel_package')">{{t.cancel}}</button>
 <template v-else-if="!working">
 <button v-if="!needed.length&&options.length" @click="selected=chosen.length===options.length?[]:options.map(p=>p.id)">{{chosen.length===options.length?t.none:t.all}}</button>
-<button v-if="!first&&!needed.length&&items.some(p=>p.size)" @click="action('refresh')">{{t.update}}</button>
+<button v-if="!first&&!needed.length&&items.some(p=>p.size&&!p.bundled)" @click="action('refresh')">{{t.update}}</button>
 <button v-if="!first&&!needed.length" @click="invoke('open_license',{appendix:false}).catch(e=>error=String(e))">{{t.license}}</button>
 <button class="end" @click="finish()">{{needed.length?t.local:first?t.later:t.close}}</button>
 <button v-if="options.length" class="go" :disabled="!chosen.length" @click="action('install')">{{t.download}} · {{mb(total)}}</button>

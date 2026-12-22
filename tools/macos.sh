@@ -9,21 +9,38 @@ e=$PWD/portable/engines
 mkdir -p "$e/lib"
 ditto /Applications/LibreOffice.app "$e/LibreOffice.app"
 args=()
-for tool in ffmpeg magick pandoc pdftotext pdftoppm pdftops assimp dasel; do
+for tool in ffmpeg magick pandoc pdftotext pdftoppm pdftops pdfinfo pdftocairo assimp dasel; do
   cp -L "$(command -v "$tool")" "$e/$tool"
   chmod u+w "$e/$tool"
   args+=(-x "$e/$tool")
 done
-dylibbundler -of -b "${args[@]}" -d "$e/lib/" -p @executable_path/lib/
+# Homebrew bottles such as Poppler use @rpath. Do not prompt in CI.
+prefix=$(brew --prefix)
+args+=(-s "$prefix/opt/poppler/lib" -s "$prefix/lib")
+for d in "$prefix"/opt/*/lib; do
+  if [[ -d "$d" ]]; then args+=(-s "$d"); fi
+done
+dylibbundler -of -b "${args[@]}" -d "$e/lib/" -p @executable_path/lib/ <<< quit
 for f in "$e"/lib/*.dylib; do codesign --force -s - "$f"; done
 for f in "$e"/*; do if [[ -f "$f" ]]; then codesign --force -s - "$f"; fi; done
 mkdir -p portable/engines && touch portable/engines/license.txt
 npm run build
-cargo test --manifest-path src-tauri/Cargo.toml -- tests::smoke --ignored --nocapture
+cargo test --release --manifest-path src-tauri/Cargo.toml -- tests::smoke --ignored --nocapture
 for formula in ffmpeg imagemagick poppler assimp dasel pandoc; do
   for f in "$(brew --prefix "$formula")"/{LICENSE*,COPYING*,NOTICE*}; do
     if [[ -f "$f" ]]; then printf '\n===== %s =====\n' "$formula"; cat "$f"; fi
   done
 done > "$e/brew-notices.txt"
 node tools/licenses.mjs
-npm run tauri build -- --ci --bundles app,dmg
+npm run tauri build -- --ci --bundles app
+bundle=src-tauri/target/release/bundle
+app=$bundle/macos/ConvX.app
+ditto "$e" "$app/Contents/Resources/engines"
+codesign --force -s - "$app"
+tools="$app/Contents/Resources/engines"
+"$tools/pdftocairo" -v
+"$tools/ffmpeg" -version
+"$tools/magick" -version
+"$tools/LibreOffice.app/Contents/MacOS/soffice" --headless --version
+mkdir -p "$bundle/dmg"
+hdiutil create -volname ConvX -srcfolder "$app" -ov -format UDZO "$bundle/dmg/ConvX-$(uname -m).dmg"

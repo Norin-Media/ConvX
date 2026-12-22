@@ -31,7 +31,7 @@ case "$tool" in
 esac
 LAUNCH
 chmod +x "$e/launcher"
-for tool in assimp ffmpeg pandoc pdftotext pdftoppm pdftops magick office/program/soffice; do cp "$e/launcher" "$e/$tool"; done
+for tool in assimp ffmpeg pandoc pdftotext pdftoppm pdftops pdfinfo pdftocairo magick office/program/soffice; do cp "$e/launcher" "$e/$tool"; done
 cargo test --release --manifest-path src-tauri/Cargo.toml -- tests::smoke --ignored --nocapture
 cp -r /input/licenses /input/LICENSE* .
 node /input/tools/licenses.mjs

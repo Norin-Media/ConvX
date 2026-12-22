@@ -1,1 +1,1 @@
-{"bundle":{"resources":{"../portable/engines/":"engines/"},"targets":["app","dmg"],"macOS":{"minimumSystemVersion":"14.0","signingIdentity":"-"}}}
+{"bundle":{"targets":["app","dmg"],"macOS":{"minimumSystemVersion":"14.0","signingIdentity":"-"}}}

@@ -15,18 +15,19 @@ const VIDEO: &str =
     "mp4 mkv webm mov avi m4v mpg mpeg flv ts m2ts mts wmv ogv 3gp vob asf mxf rm dv f4v";
 const AUDIO: &str =
     "mp3 wav flac ogg opus m4a aac aiff wma ac3 alac amr au oga ape caf dts mka mp2 ra wv";
-const IMAGES:&str="jpg jpeg png gif webp tiff tif avif heic heif bmp ico svg psd jxl jp2 tga exr hdr dds ppm pgm pbm pnm pcx xbm xpm miff mng qoi farbfeld fits fax otb ras cur dib jfif jpe j2k jpc jpf jpm jpx pam pfm psb rle rgb rgba sgi sun vda vicar vst wbmp wpg xcf xwd";
+const IMAGES:&str="jpg jpeg png gif webp tiff tif avif heic heif bmp ico svg svgz psd jxl jp2 tga exr hdr dds ppm pgm pbm pnm pcx xbm xpm miff mng qoi farbfeld fits fax otb ras cur dib jfif jpe j2k jpc jpf jpm jpx pam pfm psb rle rgb rgba sgi sun vda vicar vst wbmp wpg xcf xwd";
 const TEXT:&str="docx odt epub md markdown html htm rst latex tex org textile mediawiki dokuwiki opml ipynb fb2 typst bib ris csv tsv";
 const RULES:&[(&str,&str,&str)]=&[
-("office","doc docx docm dot dotx odt ott rtf txt wps fodt","odt docx pdf rtf txt doc epub fodt"),
-("office","xls xlsx xlsm ods ots csv xlsb fods dif","ods xlsx pdf xls csv fods"),
-("office","ppt pptx pptm pps ppsx odp otp fodp","odp pptx pdf ppt fodp"),
-("office","odg fodg vsd vsdx pub","pdf odg"),
+("office","doc docx docm dot dotx dotm odt ott rtf txt wps fodt sxw stw abw hwp","odt docx pdf rtf txt doc epub fodt"),
+("office","xls xlsx xlsm ods ots csv xlsb fods dif xlt xltx xltm sxc slk","ods xlsx pdf xls csv fods"),
+("office","ppt pptx pptm pps ppsx odp otp fodp ppsm pot potx potm sxi","odp pptx pdf ppt fodp"),
+("office","odg fodg vsd vsdx pub otg sxd","pdf odg"),
 ("assimp","3d 3ds 3mf ac ac3d acc amf ase ask assbin b3d blend bvh cob csm dae dxf enff fbx glb gltf hmp ifc ifczip iqm irr irrmesh lwo lws lxo m3d md2 md3 md5anim md5mesh md5camera mdc mdl mesh mesh.xml mot ms3d ndo nff obj off ogex pk3 ply pmx prj q3o q3s raw scn sib smd stl stp ter uc vta x x3d x3db xgl zgl","glb stl ply obj dae fbx x3d 3ds assbin"),
 ("dasel","json yaml yml toml xml csv","json yaml toml xml csv"),
 ("vtracer","png jpg jpeg bmp gif webp tif tiff","svg"),
-("pdf","pdf","txt png jpg ps"),
-("image",IMAGES,"png jpg webp avif tiff gif bmp ico pdf heic jxl jp2 tga ppm pgm pbm pam psd exr hdr dds pcx xbm xpm miff qoi wbmp"),
+("pdf","pdf","txt png jpg ps svg eps"),
+("office","pdf","docx odt odg"),
+("image",IMAGES,"png jpg webp avif tiff gif bmp ico pdf jxl jp2 tga ppm pgm pbm pam psd exr hdr dds pcx xbm xpm miff qoi wbmp"),
 ("pandoc",TEXT,"docx odt html md epub rst latex org textile mediawiki dokuwiki opml ipynb fb2 typst plain rtf pptx asciidoc jira man json"),
 ("ffmpeg",VIDEO,"mp4 mkv webm mov avi mpg flv ts ogv gif mp3 wav flac ogg opus m4a aac aiff"),
 ("ffmpeg",AUDIO,"mp3 wav flac ogg opus m4a aac aiff ac3 wma au"),
@@ -45,7 +46,7 @@ fn program(root: &Path, tool: &str) -> PathBuf {
         "pandoc" if cfg!(windows) => "pandoc/pandoc-3.15/pandoc.exe",
         _ => tool,
     };
-    if cfg!(windows) && tool.starts_with("pdfto") {
+    if cfg!(windows) && tool.starts_with("pdf") {
         return root
             .join("pdf/poppler-26.09.0/Library/bin")
             .join(format!("{tool}.exe"));
@@ -134,6 +135,36 @@ fn run(mut cmd: Command, dir: &Path) -> io::Result<()> {
         std::thread::sleep(Duration::from_millis(80));
     }
 }
+// Preserve each page as a separate vector file. Poppler otherwise exports
+// a single page or a non-portable multi-page SVG.
+fn pdf_vectors(root: &Path, dir: &Path, input: &Path, target: &str) -> io::Result<Vec<PathBuf>> {
+    let metadata = dir.join("info.txt");
+    let mut info = Command::new(program(root, "pdfinfo"));
+    info.arg(input).stdout(fs::File::create(&metadata)?);
+    run(info, dir)?;
+    let pages = fs::read_to_string(metadata)?
+        .lines()
+        .find_map(|line| line.strip_prefix("Pages:")?.trim().parse::<u32>().ok())
+        .ok_or_else(|| io::Error::other("PDF page count"))?;
+    let mut files = Vec::new();
+    for n in 1..=pages {
+        let name = dir.join(format!("page-{n}.{target}"));
+        let (binary, option) = if target == "svg" {
+            ("pdftocairo", "-svg")
+        } else {
+            ("pdftops", "-eps")
+        };
+        let mut export = Command::new(program(root, binary));
+        let page = n.to_string();
+        export
+            .args([option, "-f", &page, "-l", &page])
+            .arg(input)
+            .arg(&name);
+        run(export, dir)?;
+        files.push(name);
+    }
+    Ok(files)
+}
 fn convert_file(root: &Path, path: &Path, target: &str, dest: &Path) -> io::Result<Vec<PathBuf>> {
     let ext = path
         .extension()
@@ -194,6 +225,9 @@ fn convert_file(root: &Path, path: &Path, target: &str, dest: &Path) -> io::Resu
         "office" => {
             let profile = tauri::Url::from_directory_path(dir.join("profile"))
                 .map_err(|_| io::Error::other("Profile path"))?;
+            if ext == "pdf" && target != "odg" {
+                cmd.arg("--infilter=writer_pdf_import");
+            }
             cmd.arg(format!("-env:UserInstallation={profile}"))
                 .args([
                     "--headless",
@@ -252,7 +286,11 @@ fn convert_file(root: &Path, path: &Path, target: &str, dest: &Path) -> io::Resu
             .arg(&output);
         }
     }
-    run(cmd, dir)?;
+    if tool == "pdf" && matches!(target, "svg" | "eps") {
+        files = pdf_vectors(root, dir, &input, target)?
+    } else {
+        run(cmd, dir)?;
+    }
     if (tool == "pdf" && matches!(target, "jpg" | "png")) || (tool == "image" && !output.exists()) {
         files = fs::read_dir(dir)?
             .filter_map(Result::ok)
@@ -450,6 +488,18 @@ mod tests {
             .unwrap()
             .contains("ConvX test"));
         cv(&cv(&pdf, "png"), "webp");
+        let svg = cv(&pdf, "svg");
+        assert!(fs::read_to_string(svg).unwrap().contains("<svg"));
+        let eps = cv(&pdf, "eps");
+        assert!(fs::read(eps).unwrap().starts_with(b"%!PS-Adobe"));
+        let converted = cv(&pdf, "docx");
+        let mut docx = zip::ZipArchive::new(fs::File::open(converted).unwrap()).unwrap();
+        let mut xml = String::new();
+        std::io::Read::read_to_string(&mut docx.by_name("word/document.xml").unwrap(), &mut xml)
+            .unwrap();
+        assert!(xml.contains("ConvX"));
+        cv(&pdf, "odt");
+        cv(&pdf, "odg");
         cv(&cv(&file("book.csv", "a,b\n1,2"), "xlsx"), "ods");
         cv(&file("test.md", "# Hello"), "docx");
         let mut cmd = Command::new(program(&root, "ffmpeg"));

@@ -42,6 +42,7 @@ pub struct Status {
     size: u64,
     installed: Option<String>,
     disk: u64,
+    cached: bool,
     partial: u64,
     bundled: bool,
     update: bool,
@@ -127,7 +128,7 @@ pub fn store(app: &AppHandle) -> Result<PathBuf> {
 }
 fn present(path: &Path, id: &str) -> bool {
     if id == "pdf" {
-        return ["pdftotext", "pdftoppm", "pdftops"]
+        return ["pdftotext", "pdftoppm", "pdftops", "pdfinfo", "pdftocairo"]
             .iter()
             .all(|x| program(path, x).is_file());
     }
@@ -191,6 +192,7 @@ fn status(dir: &Path, offline: &Path) -> Result<Vec<Status>> {
                 .as_ref()
                 .map(|(_, p)| p.version.clone())
                 .or_else(|| bundled.then(String::new)),
+            cached: latest.is_some_and(|p| dir.join(format!("{}.part", p.sha)).is_file()),
             partial: latest
                 .and_then(|p| {
                     dir.join(format!("{}.part", p.sha))
@@ -409,6 +411,14 @@ pub async fn packages(
             "list" => {}
             "refresh" => refresh(&dir)?,
             "remove" => remove(&dir, &id)?,
+            "discard" => {
+                let p = catalog(&dir)?
+                    .packages
+                    .into_iter()
+                    .find(|p| p.id == id)
+                    .ok_or("Unknown package")?;
+                fs::remove_file(dir.join(format!("{}.part", p.sha)))?;
+            }
             "install" => {
                 CANCEL.store(false, Ordering::Relaxed);
                 let p = catalog(&dir)?
@@ -449,7 +459,8 @@ pub fn requirements(
     Ok(missing)
 }
 pub fn available(app: &AppHandle) -> Vec<String> {
-    let mut ids: Vec<String> = catalog(&store(app).unwrap_or_default())
+    let mut ids: Vec<String> = store(app)
+        .and_then(|dir| catalog(&dir))
         .map(|c| c.packages.into_iter().map(|p| p.id).collect())
         .unwrap_or_default();
     for &(id, _, _) in RULES {
@@ -470,6 +481,39 @@ mod tests {
             assert!(!valid.packages.is_empty());
             assert!(verify(&BUILTIN.replace("https:", "http:")).is_err());
         }
+    }
+    #[test]
+    fn failed_upgrade_keeps_previous_version() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path();
+        let mut p = Package {
+            id: "dasel".into(),
+            version: "1".into(),
+            revision: 1,
+            size: 3,
+            sha: "0".repeat(64),
+            url: String::new(),
+            kind: "tar".into(),
+        };
+        let installed = dir.join("dasel-1");
+        fs::create_dir(&installed).unwrap();
+        fs::write(program(&installed, "dasel"), "old").unwrap();
+        atomic(dir, "dasel.json", &serde_json::to_vec(&p).unwrap()).unwrap();
+        p.revision = 2;
+        let part = dir.join(format!("{}.part", p.sha));
+        fs::write(&part, b"bad").unwrap();
+        assert!(install(dir, &p, &|_| {})
+            .unwrap_err()
+            .to_string()
+            .contains("SHA-256"));
+        assert!(!part.exists());
+        assert_eq!(active(dir, "dasel").unwrap().0, installed);
+        let guard = lock(dir).unwrap();
+        assert!(lock(dir).is_err());
+        drop(guard);
+        assert!(lock(dir).is_ok());
+        assert!(remove(dir, "../dasel").is_err());
+        assert!(installed.is_dir());
     }
     #[test]
     #[ignore = "requires packed release files"]

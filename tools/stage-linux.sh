@@ -15,7 +15,7 @@ mv "$e/office/program/soffice" "$e/office/program/start"
 cp -r /usr/lib/x86_64-linux-gnu/ImageMagick* "$e/lib/"
 cp -r /etc/ImageMagick* "$e/share/"
 for data in pandoc poppler; do if [[ -d /usr/share/$data ]]; then cp -r /usr/share/$data "$e/share/"; fi; done
-for n in assimp ffmpeg pandoc pdftotext pdftoppm pdftops convert; do
+for n in assimp ffmpeg pandoc pdftotext pdftoppm pdftops pdfinfo pdftocairo convert; do
  cp -L "/usr/bin/$n" "$e/bin/$n"
 done
 curl -fsSL https://github.com/jgm/pandoc/releases/download/3.15/pandoc-3.15-linux-amd64.tar.gz -o /tmp/pandoc.tar.gz

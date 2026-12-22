@@ -32,7 +32,7 @@ Use trusted, self-contained files. The converters run with your user permissions
 | Files | Engine |
 | --- | --- |
 | Documents, presentations and spreadsheets | [LibreOffice](https://www.libreoffice.org/) |
-| PDF pages, text and PostScript | [Poppler](https://poppler.freedesktop.org/) |
+| PDF pages, text, SVG, EPS and PostScript | [Poppler](https://poppler.freedesktop.org/) |
 | Markdown, EPUB and other document formats | [Pandoc](https://pandoc.org/) |
 | Images | [ImageMagick](https://imagemagick.org/) |
 | Video, audio and subtitles | [FFmpeg](https://ffmpeg.org/) |
@@ -40,7 +40,7 @@ Use trusted, self-contained files. The converters run with your user permissions
 | JSON, YAML, TOML, XML and CSV | [Dasel](https://github.com/TomWright/dasel) |
 | Raster images to SVG on Windows | [VTracer](https://github.com/visioncortex/vtracer) |
 
-See the [conversion rules](src-tauri/src/main.rs) for individual formats. ConvX supports a subset of the conversions offered by ConvertX.
+See the [conversion rules](src-tauri/src/main.rs) for individual formats. See the [ConvertX coverage comparison](docs/coverage.md) for gaps and optional package ideas.
 
 ## Build from source
 

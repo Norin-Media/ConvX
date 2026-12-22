@@ -51,9 +51,12 @@ async function start(){
  try{
  const choices=Array.from(new Set(pending.value.map(row=>row.ext))).map(ext=>[ext,target.value[ext]])
  const ready=await manager.value?.ensure(choices)
- const skip=ready===false?await invoke<string[]>('requirements',{choices}):[]
+ const skipped=new Set<string>()
+ if(ready===false)for(const choice of choices){
+  if((await invoke<string[]>('requirements',{choices:[choice]})).length)skipped.add(choice[0])
+ }
  for(const row of pending.value){
- if(skip.length && (await invoke<string[]>('requirements',{choices:[[row.ext,target.value[row.ext]]]})).length)continue
+ if(skipped.has(row.ext))continue
  if(stop.value)break
  current.value=row.path
  row.error=''
@@ -117,7 +120,7 @@ onMounted(async()=>{
         <span aria-hidden="true">⌄</span>
         <select v-model="language" :aria-label="t.language"><option v-for="(name, code) in names" :key="code" :lang="code" :value="code">{{ name }}</option></select>
       </label>
-      <InfoPanel :key="generation" product="ConvX" version="0.2.0" :label="t.about" :description="t.description" :language="language" />
+      <InfoPanel :key="generation" product="ConvX" version="0.3.0" :label="t.about" :description="t.description" :language="language" />
     </div>
   </footer>
 </template>
