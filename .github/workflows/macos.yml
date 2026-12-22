@@ -1,0 +1,16 @@
+name: ConvX macOS
+on: workflow_dispatch
+jobs:
+  macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: bash tools/macos.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ConvX-macOS
+          path: src-tauri/target/release/bundle/dmg/*.dmg
+          if-no-files-found: error

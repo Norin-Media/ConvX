@@ -1,0 +1,39 @@
+*{box-sizing:border-box}
+:root{font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#233046;background:#f7f8fa;color-scheme:light}
+body{margin:0}#app{height:100vh;display:flex;flex-direction:column}
+button,select{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0}
+button:focus-visible,.language:focus-within{outline:2px solid #4c66b4;outline-offset:3px}
+main{flex:1;min-height:0;display:flex;flex-direction:column;padding:16px;gap:10px}
+.drop{flex:1;min-height:70px;border:2px dashed #c7cfdc;border-radius:12px;background:white;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:7px;font-size:18px;font-weight:550}
+.drop:hover,.dragging .drop{background:#f2f5fd;border-color:#8094be}
+.drop svg{width:47px;height:47px;stroke:#7485a5;stroke-width:1.7;stroke-linejoin:round;margin-bottom:5px}
+.drop small{font-size:12px;color:#66748b;font-weight:400;letter-spacing:.03em}
+.drop.compact{flex:none;flex-direction:row;min-height:68px;font-size:14px}.compact svg{width:25px;height:25px;margin:0 4px 0 0}
+.queue{list-style:none;overflow:auto;min-height:0;margin:0;padding:0;background:white;border:1px solid #dee3eb;border-radius:9px}
+.queue li{display:flex;align-items:center;gap:10px;padding:12px 15px;position:relative}.queue li+li{border-top:1px solid #e6e9ef}
+.name{flex:1;min-width:0}.name strong,.name small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.name strong{font-size:14px;font-weight:550}
+small,.status,.clear button{font-size:12px;color:#58667c}.saved{color:#22704c;font-size:12px}.saved:hover,.folder:hover,.clear button:hover{text-decoration:underline}.error{color:#a02830}.notice{margin:0;font-size:12px}
+progress{position:absolute;bottom:0;left:0;width:100%;height:3px;border:0;accent-color:#5875a8}.clear{text-align:right}
+footer{display:flex;align-items:center;justify-content:space-between;gap:12px;background:white;border-top:1px solid #dce2ea;padding:8px 14px;color:#56647a;font-size:12px}
+.destination{display:flex;align-items:center;gap:6px;min-width:0}.destination>span{white-space:nowrap}.destination svg{flex:none;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}
+.folder{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#2e4165;font-weight:550;padding:5px 2px}.reset{font-size:18px;line-height:1}
+.language{flex:none;position:relative;display:flex;gap:5px;align-items:center;border-radius:4px;padding:6px}.language:hover{background:#f3f5f8}.language svg{width:20px;height:12px;border-radius:1px}.language select{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.footer-actions { display: flex; flex: none; align-items: center; gap: 6px; }
+
+.quality { display: flex; align-items: center; gap: 6px; }
+.quality select { border: 1px solid #cbd4e0; border-radius: 5px; background: #fff; padding: 4px; cursor: pointer; }
+.quality select:focus-visible { outline: 2px solid #4c66b4; outline-offset: 2px; }
+@media (max-width: 620px) {
+  footer { flex-wrap: wrap; gap: 4px 12px; }
+  .footer-actions { margin-left: auto; }
+}
+.queue{flex:1}
+.queue ul{padding:0;margin:0}
+.queue li{padding:7px 14px}
+.queue header{padding:8px 14px;background:#f1f4fa;position:sticky;top:0;z-index:1;color:#526584;font-size:13px}
+.queue header strong{color:#233046}
+.actions{display:flex;justify-content:flex-end;gap:12px}
+.actions .primary{background:#304c80;color:white;padding:8px 18px;border-radius:7px;font-size:14px;font-weight:550}
+.actions .primary:hover{background:#233e70;text-decoration:none}
+button:disabled{cursor:default;opacity:.55}
+.saved{max-width:48%}

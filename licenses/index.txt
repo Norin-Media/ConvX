@@ -1,0 +1,56 @@
+ConvX by Norin Media
+https://norin.media/en/
+
+PROJECTS AND LICENSES
+
+ConvX is based on Emrik Östling’s work on ConvertX.
+https://github.com/C4illin/ConvertX
+https://github.com/C4illin
+ConvertX is an independent project licensed under the GNU AGPL v3.
+ConvX uses its own desktop implementation. ConvertX is not bundled.
+
+ConvX and the original Shrink interface · MIT OR Apache-2.0
+https://github.com/Norin-Media/ConvX
+https://github.com/Norin-Media/Shrink
+
+CONVERSION TOOLS
+
+LibreOffice · MPL 2.0
+https://www.libreoffice.org/
+https://www.libreoffice.org/about-us/licenses/
+
+FFmpeg · GPL v3 or later for the Windows build, see package notices for other builds
+https://ffmpeg.org/
+https://github.com/BtbN/FFmpeg-Builds
+
+ImageMagick · ImageMagick License
+https://imagemagick.org/
+
+Poppler · GNU GPL v2
+https://poppler.freedesktop.org/
+Windows packaging · MIT
+https://github.com/oschwartz10612/poppler-windows
+
+Pandoc · GNU GPL v2 or later
+https://pandoc.org/
+https://github.com/jgm/pandoc
+
+Assimp · BSD 3-Clause
+https://github.com/assimp/assimp
+
+Dasel · MIT
+https://github.com/TomWright/dasel
+
+VTracer · MIT · Windows only
+https://github.com/visioncortex/vtracer
+
+DESKTOP APPLICATION
+
+Vue · MIT
+https://github.com/vuejs/core
+Tauri · MIT OR Apache-2.0
+https://github.com/tauri-apps/tauri
+https://github.com/tauri-apps/plugins-workspace
+
+Each component retains its own terms. Search this file for the project name
+to find its notices. The dependency inventory includes build tools.

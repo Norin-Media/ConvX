@@ -1,0 +1,11 @@
+node_modules/
+dist/
+portable/
+src-tauri/target/
+src-tauri/gen/
+*.zip
+*.log
+dist-linux/
+src-tauri/icons/android/
+src-tauri/icons/ios/
+profile-work/
