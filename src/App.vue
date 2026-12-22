@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { invoke } from '@tauri-apps/api/core'
 import { getCurrentWebview } from '@tauri-apps/api/webview'
 import { open } from '@tauri-apps/plugin-dialog'
+import Packages from './Packages.vue'
 import InfoPanel from './InfoPanel.vue'
 
 const names = {sv:'Svenska', en:'English', de:'Deutsch'}
@@ -15,6 +16,9 @@ const language=ref((localStorage.lang || 'sv') as keyof typeof names)
 const t=computed(()=>labels[language.value])
 watch(language,v=>{localStorage.lang=v;document.documentElement.lang=v},{immediate:true})
 type Row={path:string,ext:string,output:string[],error:string}
+const manager=ref<InstanceType<typeof Packages>>()
+const generation=ref(0)
+async function refresh(){generation.value++;formats.value=await invoke('formats')}
 const rows=ref<Row[]>([])
 const formats=ref<Record<string,string[]>>({})
 const target=ref<Record<string,string>>({})
@@ -25,7 +29,7 @@ watch(folder,v=>{localStorage.folder=v})
 const basename=(path:string)=>path.split(/[\\/]/).pop()!
 const display=(x:string)=>({odt:'ODT · LibreOffice Writer',ods:'ODS · LibreOffice Calc',odp:'ODP · LibreOffice Impress',docx:'DOCX · Word',xlsx:'XLSX · Excel',pptx:'PPTX · PowerPoint',plain:'TXT',md:'MD · Markdown'} as Record<string,string>)[x]||x.toUpperCase()
 function add(paths:string[]){
- if(busy.value)return
+ if(busy.value||document.querySelector?.('dialog[open]'))return
  for(const path of paths){
  if(rows.value.some(r=>r.path===path))continue
  const ext=basename(path).match(/\.([a-z0-9]+)$/i)?.[1]?.toLowerCase()||''
@@ -45,14 +49,18 @@ async function start(){
  busy.value=true
  stop.value=false
  try{
+ const choices=Array.from(new Set(pending.value.map(row=>row.ext))).map(ext=>[ext,target.value[ext]])
+ const ready=await manager.value?.ensure(choices)
+ const skip=ready===false?await invoke<string[]>('requirements',{choices}):[]
  for(const row of pending.value){
+ if(skip.length && (await invoke<string[]>('requirements',{choices:[[row.ext,target.value[row.ext]]]})).length)continue
  if(stop.value)break
  current.value=row.path
  row.error=''
  try{row.output=await invoke<string[]>('convert',{path:row.path,target:target.value[row.ext],folder:folder.value||null})}
  catch(e){row.error=String(e)}
  }
- }finally{busy.value=false;current.value=''}
+ }catch(e){message.value=String(e)}finally{busy.value=false;current.value=''}
 }
 onMounted(async()=>{
  try{
@@ -99,6 +107,7 @@ onMounted(async()=>{
       <button v-if="folder && !busy" class="reset" :aria-label="t.reset" :title="t.reset" @click="folder = ''">×</button>
     </div>
     <div class="footer-actions">
+      <Packages ref="manager" :language="language" :busy="busy" @changed="refresh"/>
       <label class="language" :title="t.language + ' · ' + names[language]">
         <svg aria-hidden="true" viewBox="0 0 60 36">
           <g v-if="language === 'sv'"><path fill="#006aa7" d="M0 0h60v36H0z"/><path fill="#fecc02" d="M18 0h7v36h-7zM0 15h60v7H0z"/></g>
@@ -108,7 +117,7 @@ onMounted(async()=>{
         <span aria-hidden="true">⌄</span>
         <select v-model="language" :aria-label="t.language"><option v-for="(name, code) in names" :key="code" :lang="code" :value="code">{{ name }}</option></select>
       </label>
-      <InfoPanel product="ConvX" version="0.1.0" :label="t.about" :description="t.description" :language="language" />
+      <InfoPanel :key="generation" product="ConvX" version="0.2.0" :label="t.about" :description="t.description" :language="language" />
     </div>
   </footer>
 </template>

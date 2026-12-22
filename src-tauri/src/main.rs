@@ -1,4 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod packages;
 use std::{
     collections::BTreeMap,
     fs, io,
@@ -54,10 +55,21 @@ fn program(root: &Path, tool: &str) -> PathBuf {
     }
     root.join(name)
 }
-fn routes(root: &Path) -> Routes {
+fn matching(ext: &str, target: &str) -> Vec<&'static str> {
+    RULES
+        .iter()
+        .filter(|(_, i, o)| {
+            ext != target
+                && i.split_whitespace().any(|x| x == ext)
+                && o.split_whitespace().any(|x| x == target)
+        })
+        .map(|r| r.0)
+        .collect()
+}
+fn routes(available: &[String]) -> Routes {
     let mut map = Routes::new();
     for &(tool, inputs, outputs) in RULES {
-        if !program(root, if tool == "pdf" { "pdftotext" } else { tool }).is_file() {
+        if !available.iter().any(|id| id == tool) {
             continue;
         }
         for input in inputs.split_whitespace() {
@@ -89,7 +101,7 @@ fn root(app: &tauri::AppHandle) -> PathBuf {
 }
 #[tauri::command]
 fn formats(app: tauri::AppHandle) -> Routes {
-    routes(&root(&app))
+    routes(&packages::available(&app))
 }
 fn run(mut cmd: Command, dir: &Path) -> io::Result<()> {
     #[cfg(windows)]
@@ -310,7 +322,18 @@ async fn convert(
             .as_deref()
             .or_else(|| path.parent())
             .ok_or("Destination")?;
-        convert_file(&root(&app), &path, &target, dest).map_err(|e| e.to_string())
+        let dir = packages::store(&app).map_err(|e| e.to_string())?;
+        let _guard = packages::lock(&dir).map_err(|e| e.to_string())?;
+        let ext = path
+            .extension()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_ascii_lowercase();
+        let base = matching(&ext, &target)
+            .iter()
+            .find_map(|id| packages::tool_dir(&app, id))
+            .ok_or("Missing package")?;
+        convert_file(&base, &path, &target, dest).map_err(|e| e.to_string())
     })
     .await
     .map_err(|e| e.to_string())?
@@ -323,7 +346,8 @@ fn reveal(app: tauri::AppHandle, path: PathBuf) -> Result<(), String> {
 }
 #[tauri::command]
 fn has_appendix(app: tauri::AppHandle) -> bool {
-    root(&app).join("notices/THIRD_PARTY_NOTICES.txt").is_file()
+    packages::tool_dir(&app, "ffmpeg")
+        .is_some_and(|p| p.join("notices/THIRD_PARTY_NOTICES.txt").is_file())
 }
 
 #[tauri::command]
@@ -333,7 +357,12 @@ fn open_license(app: tauri::AppHandle, appendix: bool) -> Result<(), String> {
     } else {
         "license.txt"
     };
-    let path = root(&app).join(file);
+    let path = if appendix {
+        packages::tool_dir(&app, "ffmpeg").ok_or("Missing FFmpeg")?
+    } else {
+        root(&app)
+    }
+    .join(file);
     if !path.is_file() {
         return Err("Missing license file".into());
     }
@@ -362,6 +391,9 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
+            packages::packages,
+            packages::requirements,
+            packages::cancel_package,
             formats,
             convert,
             reveal,

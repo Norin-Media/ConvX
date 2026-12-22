@@ -2,7 +2,11 @@
 
 ConvX är ett lokalt konverteringsverktyg från Norin Media byggt med Vue 3, Rust och Tauri 2. Det använder Shrinks gränssnitt. Inget konto eller någon konverteringsserver behövs.
 
-## Testversion 0.1.0
+## Testversioner
+
+Windows x64 har ett [litet installationsprogram](https://github.com/Norin-Media/ConvX/releases). Välj filtyper vid första start eller hämta paketen när de behövs. Kugghjulet öppnar pakethanteraren. Hämtningar kan återupptas. Installerade verktyg fungerar offline.
+
+### Offlinepaket
 
 Packa upp hela arkivet till en egen mapp. Behåll mappen `engines` bredvid programmet. Windows x64 använder WebView2. Linux x64 använder GTK 3, WebKitGTK 4.1 och glibc 2.35 eller senare. Starta `ConvX.exe` eller `./ConvX`.
 

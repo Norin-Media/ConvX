@@ -9,3 +9,6 @@ dist-linux/
 src-tauri/icons/android/
 src-tauri/icons/ios/
 profile-work/
+engines-work/
+release/
+*.pem

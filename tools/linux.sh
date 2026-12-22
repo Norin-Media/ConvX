@@ -3,8 +3,9 @@ set -euo pipefail
 cd /src
 mkdir -p src-tauri portable/engines
 cp -r /input/{package*.json,index.html,tsconfig.json,vite.config.ts,src} .
-cp -r /input/src-tauri/{Cargo.*,src,icons,capabilities,build.rs,app-icon.svg,tauri.conf.json} src-tauri/
+cp -r /input/src-tauri/{Cargo.*,catalog,src,icons,capabilities,build.rs,app-icon.svg,tauri.conf.json} src-tauri/
 npm ci
+mkdir -p portable/engines && touch portable/engines/license.txt
 npm run build
 cargo build --locked --release --manifest-path src-tauri/Cargo.toml &
 build=$!

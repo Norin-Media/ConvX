@@ -21,7 +21,9 @@ ConvX keeps your originals and numbers duplicate output names. The interface is 
 
 ## Project status
 
-This is an early source preview. Windows x64 and Linux x64 have passed local conversion tests. The macOS build recipe still needs verification. There are no public binary releases yet.
+[Windows x64 test releases](https://github.com/Norin-Media/ConvX/releases) include a small installer. Select file types on first launch or install the required packages when converting. Open the gear to manage downloads. See [package management](docs/packages.md) and [engine sources](https://github.com/Norin-Media/ConvX-Engines).
+
+Windows and Linux have passed local conversion tests. Linux uses the offline build. macOS is experimental. [Local API and MCP](docs/automation.md) are under consideration.
 
 Use trusted, self-contained files. The converters run with your user permissions. Linked textures, fonts or other external resources may be unavailable. PDF text extraction requires an existing text layer. Format availability depends on the included tools and codecs.
 
